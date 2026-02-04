@@ -17,5 +17,8 @@ router.post('/password/reset', controller.resetPassword);
 
 router.get('/detail', authMiddleWare.requireAuth, controller.detail);
 
+router.get('/list', authMiddleWare.requireAuth, controller.list);
+
+
 
 module.exports = router;

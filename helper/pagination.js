@@ -4,6 +4,9 @@ module.exports = (objectPagination, query, countTask) => {
         objectPagination.currentPage = parseInt(query.page);
     }
 
+    if(query.limit){
+        objectPagination.limitItem = query.limit;
+    }
     objectPagination.skip = (objectPagination.currentPage - 1)*objectPagination.limitItem;
 
     const totalPage = Math.ceil(countTask/objectPagination.limitItem);

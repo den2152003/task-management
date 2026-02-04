@@ -5,6 +5,10 @@ const searchHelper = require("../../../helper/search.js");
 
 module.exports.index = async (req, res) => {
     const find = {
+        $or:{
+            createdBy: req.user.id,
+            listUser: req.user.id
+        },
         deleted: false
     };
 
@@ -122,6 +126,8 @@ module.exports.create = async (req, res) => {
         } else {
             req.body.id = parseInt(req.body.id);
         }
+
+        req.body.createdBy = req.user.id;
 
         const task = new Task(req.body);
 
