@@ -1,0 +1,186 @@
+const md5 = require("md5");
+
+const User = require("../model/user.model.js");
+const ForgotPassword = require("../model/forgot-password.model.js");
+
+const generateHelper = require("../../../helper/generate.js");
+const sendMailHelper = require("../../../helper/sendMail.js");
+
+module.exports.register = async (req, res) => {
+    req.body.password = md5(req.body.password);
+
+    const emailExit = await User.findOne({ email: req.body.email });
+
+    if (!emailExit) {
+        const token = generate.generateRandomString(20);
+        req.body.token = token; // Thêm token vào body
+        const user = new User(req.body);
+        await user.save();
+
+
+        res.cookie("token", token);
+
+        res.json({
+            code: 200,
+            message: "thành công",
+            token: token
+        });
+    } else {
+        res.json({
+            code: 200,
+            message: "Đã tồn tại"
+        });
+    }
+};
+
+module.exports.login = async (req, res) => {
+    const user = await User.findOne({
+        email: req.body.email,
+        deleted: false
+    });
+
+    if (!user) {
+        res.json({
+            code: 200,
+            message: "Không tìm thấy email"
+        });
+        return;
+    }
+
+    if (md5(req.body.password) != user.password) {
+        res.json({
+            code: 200,
+            message: "Sai mật khẩu"
+        });
+        return;
+    }
+
+    res.cookie("token", user.token);
+
+    res.json({
+        code: 200,
+        message: "Đăng nhập thành công",
+        token: user.token
+    });
+};
+
+
+module.exports.forgotPassword = async (req, res) => {
+    const email = req.body.email;
+
+    const user = await User.findOne({
+        deleted: false,
+        email: email
+    })
+
+    if (!user) {
+        res.json({
+            code: 400,
+            message: "Không tìm thấy email"
+        });
+        return;
+    }
+
+    // OTP
+    const otp = generateHelper.generateRandomNumber(8);
+
+    const forgotPasswordSchema = {
+        email: email,
+        otp: otp,
+        expireAt: Date.now()
+    }
+
+    const forgotPassword = new ForgotPassword(forgotPasswordSchema);
+
+    await forgotPassword.save();
+    // End OTP
+    const subject = "Mã OTP xác minh lấy lại mật khẩu";
+    const html = `
+        Mã OTP xác minh lấy lại mật khẩu là <b>${otp}. Thời hạn sử dụng là 3 phút. Lưu ý không được để lộ mã OTP.
+    `;
+
+    sendMailHelper.sendMail(email, subject, html);
+
+    res.json({
+        code: 200,
+        message: "Đã gửi otp"
+    });
+}
+
+module.exports.otpPassword = async (req, res) => {
+    const email = req.body.email;
+    const otp = req.body.otp;
+
+    const result = await ForgotPassword.findOne({
+        email: email,
+        otp: otp
+    });
+
+    if (!result) {
+        res.json({
+            code: 400,
+            message: "otp k hợp lệ"
+        });
+        return;
+    }
+
+    const user = await User.findOne({
+        deleted: false,
+        email: email
+    })
+
+    res.cookie("token", user.token);
+
+    res.json({
+        code: 200,
+        message: "mã xác thực thành công",
+        token: user.token
+    });
+}
+
+module.exports.resetPassword = async (req, res) => {
+    const token = req.body.token;
+    const password = req.body.password;
+
+    const user = await User.findOne({
+        token: token
+    });
+
+    if (!user) {
+        res.json({
+            code: 400,
+            message: "Không có tài khoản"
+        });
+        return;
+    }
+
+    if (md5(password) == user.password) {
+        res.json({
+            code: 400,
+            message: "Vui lòng nhập mật khẩu khác mật khẩu cũ",
+        });
+    };
+
+    await User.updateOne({ token: token }, { password: md5(password) });
+
+    res.json({
+        code: 200,
+        message: "đổi mật khẩu thành công",
+    });
+}
+
+module.exports.detail = async (req, res) => {
+    const token = req.cookies.token;
+
+    const user = await User.findOne({
+        token: token,
+        deleted: false
+    }).select("-password -token");
+
+
+    res.json({
+        code: 200,
+        message: "mã xác thực thành công",
+        info: user
+    });
+}
